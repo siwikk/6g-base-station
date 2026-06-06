@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>告警管理 - 6G基站控制系统</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div class="app-container">
+    <div th:replace="~{fragments/sidebar :: sidebar}"></div>
+    <main class="main-content">
+        <header class="topbar">
+            <div class="topbar-left"><h2>告警管理</h2></div>
+            <div class="topbar-right">
+                <span class="user-info" sec:authentication="name">admin</span>
+                <a href="/logout" class="btn-logout">退出</a>
+            </div>
+        </header>
+        <div class="content-body">
+            <div class="table-card">
+                <div class="table-header">
+                    <h3>告警列表</h3>
+                    <div>
+                        <span class="alarm-summary">未处理: <strong id="unackCount">0</strong></span>
+                        <button class="btn-primary" onclick="generateAlarm()">+ 模拟告警</button>
+                    </div>
+                </div>
+                <div class="table-body">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>时间</th>
+                                <th>等级</th>
+                                <th>类型</th>
+                                <th>消息</th>
+                                <th>状态</th>
+                                <th>确认人</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="alarmTableBody">
+                            <tr><td colspan="7" class="text-muted">加载中...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </main>
+</div>
+<script src="/js/common.js"></script>
+<script>
+function loadAlarms() {
+    fetch('/api/alarms').then(r => r.json()).then(data => {
+        const tbody = document.getElementById('alarmTableBody');
+        const levelClass = {INFO:'level-info', WARNING:'level-warning', CRITICAL:'level-critical'};
+        tbody.innerHTML = data.map(a => `
+            <tr>
+                <td class="text-muted">${new Date(a.alarmTime).toLocaleString()}</td>
+                <td><span class="level-badge ${levelClass[a.level] || ''}">${a.level}</span></td>
+                <td>${a.type}</td>
+                <td>${a.message}</td>
+                <td>${a.acknowledged ? '✅ 已确认' : '⏳ 未处理'}</td>
+                <td>${a.acknowledgedBy || '-'}</td>
+                <td>${!a.acknowledged ? `<button class="btn-sm btn-primary" onclick="acknowledge(${a.id})">确认</button>` : '-'}</td>
+            </tr>
+        `).join('');
+        document.getElementById('unackCount').textContent = data.filter(a => !a.acknowledged).length;
+    });
+}
+
+function acknowledge(id) {
+    fetch('/api/alarms/' + id + '/acknowledge', {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ user: 'admin' })
+    }).then(() => loadAlarms());
+}
+
+function generateAlarm() {
+    fetch('/api/alarms/generate', {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ stationId: 1 })
+    }).then(() => loadAlarms());
+}
+
+window.addEventListener('DOMContentLoaded', loadAlarms);
+</script>
+</body>
+</html>

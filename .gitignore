@@ -1,0 +1,65 @@
+# Compiled files
+*.o
+*.obj
+*.exe
+*.dll
+*.so
+*.a
+*.lib
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Maven
+target/
+!.mvn/wrapper/maven-wrapper.jar
+
+# Java
+*.class
+*.jar
+*.war
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+dist/
+build/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+logs/
+
+# Reports & Outputs
+reports/
+test_reports/
+collected_logs/
+inspection_reports/
+generated-images/
+
+# Environment
+.env
+.env.local
+
+# Maven local repository (do NOT commit)
+m2-repo/
+*m2-repo*/
+${maven.multiModuleProjectDirectory}/
+
+# Eclipse/STS
+.classpath
+.project
+.settings/
+
+# Temp files
+*.tmp
+*.bak

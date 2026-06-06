@@ -1,0 +1,20 @@
+# Maven 本地仓库（项目内缓存）
+/maven/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# OS
+Thumbs.db
+.DS_Store
+
+# Build
+target/
+*.class
+*.jar
+*.war
+
+# Logs
+*.log

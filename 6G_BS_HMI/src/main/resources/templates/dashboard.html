@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>仪表盘 - 6G基站控制系统</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div class="app-container">
+    <!-- 侧边栏 -->
+    <div th:replace="~{fragments/sidebar :: sidebar}"></div>
+
+    <!-- 主内容 -->
+    <main class="main-content">
+        <header class="topbar">
+            <div class="topbar-left">
+                <h2>系统概览</h2>
+                <span class="current-time" id="currentTime"></span>
+            </div>
+            <div class="topbar-right">
+                <span class="alarm-badge" id="alarmBadge" onclick="location.href='/alarms'">
+                    <span class="badge-dot"></span>
+                    未处理告警: <span id="unacknowledgedCount">0</span>
+                </span>
+                <span class="user-info" sec:authentication="name">admin</span>
+                <a href="/logout" class="btn-logout">退出</a>
+            </div>
+        </header>
+
+        <div class="content-body">
+            <!-- 统计卡片 -->
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-icon icon-station">📡</div>
+                    <div class="stat-info">
+                        <span class="stat-label">基站总数</span>
+                        <span class="stat-value" id="totalStations">0</span>
+                    </div>
+                </div>
+                <div class="stat-card card-online">
+                    <div class="stat-icon">🟢</div>
+                    <div class="stat-info">
+                        <span class="stat-label">在线</span>
+                        <span class="stat-value" id="onlineCount">0</span>
+                    </div>
+                </div>
+                <div class="stat-card card-alarm">
+                    <div class="stat-icon">🔴</div>
+                    <div class="stat-info">
+                        <span class="stat-label">告警中</span>
+                        <span class="stat-value" id="alarmCount">0</span>
+                    </div>
+                </div>
+                <div class="stat-card card-users">
+                    <div class="stat-icon">👥</div>
+                    <div class="stat-info">
+                        <span class="stat-label">连接用户</span>
+                        <span class="stat-value" id="totalUsers">0</span>
+                    </div>
+                </div>
+                <div class="stat-card card-traffic">
+                    <div class="stat-icon">📊</div>
+                    <div class="stat-info">
+                        <span class="stat-label">下行流量</span>
+                        <span class="stat-value" id="totalDownlink">0 <small>Mbps</small></span>
+                    </div>
+                </div>
+                <div class="stat-card card-power">
+                    <div class="stat-icon">⚡</div>
+                    <div class="stat-info">
+                        <span class="stat-label">电源状态</span>
+                        <span class="stat-value" id="powerStatus">发电机</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 图表区域 -->
+            <div class="charts-grid">
+                <div class="chart-card">
+                    <div class="chart-header">
+                        <h3>实时流量 (Mbps)</h3>
+                        <span class="chart-time">实时</span>
+                    </div>
+                    <div class="chart-body">
+                        <div id="trafficChart" class="chart-container"></div>
+                    </div>
+                </div>
+                <div class="chart-card">
+                    <div class="chart-header">
+                        <h3>系统资源</h3>
+                        <span class="chart-time">实时</span>
+                    </div>
+                    <div class="chart-body">
+                        <div id="resourceChart" class="chart-container"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 基站列表 -->
+            <div class="table-card">
+                <div class="table-header">
+                    <h3>基站列表</h3>
+                    <button class="btn-refresh" onclick="refreshData()">刷新</button>
+                </div>
+                <div class="table-body">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>名称</th>
+                                <th>状态</th>
+                                <th>频段(GHz)</th>
+                                <th>功率(dBm)</th>
+                                <th>信号(dBm)</th>
+                                <th>用户数</th>
+                                <th>上行(Mbps)</th>
+                                <th>下行(Mbps)</th>
+                                <th>温度(°C)</th>
+                                <th>位置</th>
+                            </tr>
+                        </thead>
+                        <tbody id="stationTableBody">
+                            <tr th:each="s : ${stations}">
+                                <td th:text="${s.name}">6G基站-01</td>
+                                <td>
+                                    <span class="status-badge" th:classappend="${s.status == 'ONLINE'} ? 'status-online' : 
+                                        (${s.status == 'ALARM'} ? 'status-alarm' : 'status-standby')"
+                                        th:text="${s.status}">ONLINE</span>
+                                </td>
+                                <td th:text="${s.frequencyBand}">7.125</td>
+                                <td th:text="${s.txPower}">43</td>
+                                <td th:text="${s.signalStrength}">-52</td>
+                                <td th:text="${s.connectedUsers}">23</td>
+                                <td th:text="${s.uplinkTraffic}">45.6</td>
+                                <td th:text="${s.downlinkTraffic}">312.8</td>
+                                <td th:text="${s.temperature}">42.5</td>
+                                <td class="text-muted" th:text="${s.latitude}+','+${s.longitude}">39.9,116.4</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </main>
+</div>
+
+<script src="/lib/echarts.min.js"></script>
+<script src="/js/common.js"></script>
+<script>
+let trafficChart, resourceChart;
+let trafficData = { uplink: [], downlink: [], time: [] };
+
+function initCharts() {
+    // 流量图表
+    trafficChart = echarts.init(document.getElementById('trafficChart'));
+    trafficChart.setOption({
+        tooltip: { trigger: 'axis' },
+        legend: { data: ['上行', '下行'], textStyle: { color: '#aabbcc' } },
+        grid: { left: '5%', right: '5%', bottom: '10%', top: '15%' },
+        xAxis: { type: 'category', data: [], axisLabel: { color: '#667' }, boundaryGap: false },
+        yAxis: { type: 'value', axisLabel: { color: '#667' }, splitLine: { lineStyle: { color: 'rgba(255,255,255,0.05)' } } },
+        series: [
+            { name: '上行', type: 'line', smooth: true, data: [], lineStyle: { width: 2, color: '#00c8ff' }, areaStyle: { color: 'rgba(0,200,255,0.1)' } },
+            { name: '下行', type: 'line', smooth: true, data: [], lineStyle: { width: 2, color: '#00ff88' }, areaStyle: { color: 'rgba(0,255,136,0.1)' } }
+        ]
+    });
+
+    // 资源图表
+    resourceChart = echarts.init(document.getElementById('resourceChart'));
+    resourceChart.setOption({
+        tooltip: { trigger: 'axis' },
+        legend: { data: ['CPU', '内存', '温度'], textStyle: { color: '#aabbcc' } },
+        grid: { left: '5%', right: '5%', bottom: '10%', top: '15%' },
+        xAxis: { type: 'category', data: [], axisLabel: { color: '#667' }, boundaryGap: false },
+        yAxis: { type: 'value', min: 0, max: 100, axisLabel: { color: '#667', formatter: '{value}%' }, splitLine: { lineStyle: { color: 'rgba(255,255,255,0.05)' } } },
+        series: [
+            { name: 'CPU', type: 'line', smooth: true, data: [], lineStyle: { width: 2, color: '#ff6b6b' } },
+            { name: '内存', type: 'line', smooth: true, data: [], lineStyle: { width: 2, color: '#ffd93d' } },
+            { name: '温度', type: 'line', smooth: true, data: [], lineStyle: { width: 2, color: '#6bcbff' }, yAxisIndex: 0 }
+        ]
+    });
+}
+
+function updateDashboard(data) {
+    const stations = data.stations || [];
+    if (stations.length === 0) return;
+
+    // 更新统计
+    const online = stations.filter(s => s.status === 'ONLINE').length;
+    const alarm = stations.filter(s => s.status === 'ALARM').length;
+    const standby = stations.filter(s => s.status === 'STANDBY').length;
+    const users = stations.reduce((sum, s) => sum + (s.connectedUsers || 0), 0);
+    const downlink = stations.reduce((sum, s) => sum + (s.downlinkTraffic || 0), 0);
+
+    document.getElementById('totalStations').textContent = stations.length;
+    document.getElementById('onlineCount').textContent = online;
+    document.getElementById('alarmCount').textContent = alarm;
+    document.getElementById('totalUsers').textContent = users;
+    document.getElementById('totalDownlink').innerHTML = downlink.toFixed(1) + ' <small>Mbps</small>';
+    document.getElementById('unacknowledgedCount').textContent = data.unacknowledgedAlarms || 0;
+
+    // 更新电源状态
+    const bs = stations[0];
+    const powerMap = { 'BATTERY': '电池供电', 'GENERATOR': '发电机', 'MAINS': '市电' };
+    document.getElementById('powerStatus').textContent = powerMap[bs.powerSource] || '未知';
+
+    // 更新表格
+    const tbody = document.getElementById('stationTableBody');
+    tbody.innerHTML = stations.map(s => `
+        <tr>
+            <td>${s.name}</td>
+            <td><span class="status-badge ${s.status === 'ONLINE' ? 'status-online' : (s.status === 'ALARM' ? 'status-alarm' : 'status-standby')}">${s.status}</span></td>
+            <td>${s.frequencyBand}</td>
+            <td>${s.txPower}</td>
+            <td>${s.signalStrength}</td>
+            <td>${s.connectedUsers}</td>
+            <td>${(s.uplinkTraffic || 0).toFixed(1)}</td>
+            <td>${(s.downlinkTraffic || 0).toFixed(1)}</td>
+            <td>${(s.temperature || 0).toFixed(1)}</td>
+            <td class="text-muted">${(s.latitude || 0).toFixed(4)},${(s.longitude || 0).toFixed(4)}</td>
+        </tr>
+    `).join('');
+
+    // 更新图表
+    const now = new Date().toLocaleTimeString();
+    trafficData.time.push(now);
+    trafficData.uplink.push(bs.uplinkTraffic || 0);
+    trafficData.downlink.push(bs.downlinkTraffic || 0);
+    if (trafficData.time.length > 20) {
+        trafficData.time.shift();
+        trafficData.uplink.shift();
+        trafficData.downlink.shift();
+    }
+
+    trafficChart.setOption({
+        xAxis: { data: trafficData.time },
+        series: [
+            { data: trafficData.uplink },
+            { data: trafficData.downlink }
+        ]
+    });
+
+    resourceChart.setOption({
+        xAxis: { data: trafficData.time },
+        series: [
+            { data: [...trafficData.uplink.map(() => bs.cpuUsage || 0)] },
+            { data: [...trafficData.uplink.map(() => bs.memoryUsage || 0)] },
+            { data: [...trafficData.uplink.map(() => bs.temperature || 0)] }
+        ]
+    });
+}
+
+// 初始化加载
+window.addEventListener('DOMContentLoaded', () => {
+    initCharts();
+    fetch('/api/dashboard/stats').then(r => r.json()).then(data => {
+        document.getElementById('totalStations').textContent = data.totalStations;
+        document.getElementById('onlineCount').textContent = data.onlineCount;
+        document.getElementById('alarmCount').textContent = data.alarmCount;
+        document.getElementById('totalUsers').textContent = data.totalUsers;
+        document.getElementById('totalDownlink').innerHTML = data.totalDownlink + ' <small>Mbps</small>';
+        document.getElementById('unacknowledgedCount').textContent = data.unacknowledgedAlarms;
+    });
+    connectWebSocket(updateDashboard);
+});
+
+function refreshData() {
+    fetch('/api/stations/1/refresh', { method: 'POST' })
+        .then(r => r.json())
+        .then(bs => updateDashboard({ stations: [bs], unacknowledgedAlarms: parseInt(document.getElementById('unacknowledgedCount').textContent) }));
+}
+</script>
+</body>
+</html>

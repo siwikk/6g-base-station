@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>配置管理 - 6G基站控制系统</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div class="app-container">
+    <div th:replace="~{fragments/sidebar :: sidebar}"></div>
+    <main class="main-content">
+        <header class="topbar">
+            <div class="topbar-left"><h2>配置管理</h2></div>
+            <div class="topbar-right">
+                <span class="user-info" sec:authentication="name">admin</span>
+                <a href="/logout" class="btn-logout">退出</a>
+            </div>
+        </header>
+        <div class="content-body">
+            <!-- 配置模板 -->
+            <div class="table-card">
+                <div class="table-header">
+                    <h3>配置模板</h3>
+                    <button class="btn-primary" onclick="showCreateModal()">+ 新建模板</button>
+                </div>
+                <div class="table-body">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>模板名称</th>
+                                <th>适用场景</th>
+                                <th>频段(GHz)</th>
+                                <th>功率(dBm)</th>
+                                <th>带宽(MHz)</th>
+                                <th>MIMO</th>
+                                <th>TDD配比</th>
+                                <th>创建人</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="templateTableBody">
+                            <tr><td colspan="9" class="text-muted">加载中...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- 参数编辑 -->
+            <div class="table-card">
+                <div class="table-header"><h3>当前基站参数</h3></div>
+                <div class="table-body">
+                    <div class="param-edit-grid">
+                        <div class="param-edit-item">
+                            <label>工作频段 (GHz)</label>
+                            <input type="text" id="editFreq" value="7.125" class="param-input">
+                        </div>
+                        <div class="param-edit-item">
+                            <label>发射功率 (dBm)</label>
+                            <input type="number" id="editPower" value="43" class="param-input">
+                        </div>
+                        <div class="param-edit-item">
+                            <label>带宽 (MHz)</label>
+                            <input type="number" id="editBandwidth" value="400" class="param-input">
+                        </div>
+                        <div class="param-edit-item">
+                            <label>MIMO模式</label>
+                            <select id="editMimo" class="param-input">
+                                <option>64x64 MIMO</option>
+                                <option>32x32 MIMO</option>
+                                <option>16x16 MIMO</option>
+                                <option>8x8 MIMO</option>
+                            </select>
+                        </div>
+                        <div class="param-edit-item">
+                            <label>TDD配比</label>
+                            <select id="editTdd" class="param-input">
+                                <option>7:3</option>
+                                <option>8:2</option>
+                                <option>5:5</option>
+                                <option>3:7</option>
+                            </select>
+                        </div>
+                        <div class="param-edit-item">
+                            <label>&nbsp;</label>
+                            <button class="btn-primary" onclick="applyConfig()" style="width:100%">应用配置</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+</div>
+
+<!-- 创建模板弹窗 -->
+<div id="createModal" class="modal" style="display:none">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3>新建配置模板</h3>
+            <span class="modal-close" onclick="hideCreateModal()">&times;</span>
+        </div>
+        <div class="modal-body">
+            <div class="param-edit-grid">
+                <div class="param-edit-item">
+                    <label>模板名称</label>
+                    <input type="text" id="newName" class="param-input" placeholder="输入模板名称">
+                </div>
+                <div class="param-edit-item">
+                    <label>适用场景</label>
+                    <select id="newScenario" class="param-input">
+                        <option value="URBAN">城市密集覆盖</option>
+                        <option value="HIGHWAY">高速公路覆盖</option>
+                        <option value="RURAL">农村广覆盖</option>
+                        <option value="EMERGENCY">应急通信保障</option>
+                    </select>
+                </div>
+                <div class="param-edit-item">
+                    <label>频段 (GHz)</label>
+                    <input type="text" id="newFreq" value="7.125" class="param-input">
+                </div>
+                <div class="param-edit-item">
+                    <label>发射功率 (dBm)</label>
+                    <input type="number" id="newPower" value="43" class="param-input">
+                </div>
+                <div class="param-edit-item">
+                    <label>带宽 (MHz)</label>
+                    <input type="number" id="newBandwidth" value="400" class="param-input">
+                </div>
+                <div class="param-edit-item">
+                    <label>MIMO模式</label>
+                    <select id="newMimo" class="param-input">
+                        <option>64x64 MIMO</option>
+                        <option>32x32 MIMO</option>
+                        <option>16x16 MIMO</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn-cancel" onclick="hideCreateModal()">取消</button>
+            <button class="btn-primary" onclick="createTemplate()">创建</button>
+        </div>
+    </div>
+</div>
+
+<script src="/js/common.js"></script>
+<script>
+function loadTemplates() {
+    fetch('/api/templates').then(r => r.json()).then(data => {
+        const tbody = document.getElementById('templateTableBody');
+        const scenarioMap = {URBAN:'城市密集覆盖', HIGHWAY:'高速公路覆盖', RURAL:'农村广覆盖', EMERGENCY:'应急通信保障'};
+        tbody.innerHTML = data.map(t => `
+            <tr>
+                <td>${t.name}</td>
+                <td>${scenarioMap[t.scenario] || t.scenario}</td>
+                <td>${t.frequencyBand}</td>
+                <td>${t.txPower}</td>
+                <td>${t.bandwidth}</td>
+                <td>${t.mimoMode}</td>
+                <td>${t.tddRatio || '-'}</td>
+                <td>${t.createdBy}</td>
+                <td><button class="btn-sm btn-danger" onclick="deleteTemplate(${t.id})">删除</button></td>
+            </tr>
+        `).join('');
+    });
+}
+
+function showCreateModal() { document.getElementById('createModal').style.display = 'flex'; }
+function hideCreateModal() { document.getElementById('createModal').style.display = 'none'; }
+
+function createTemplate() {
+    const body = {
+        name: document.getElementById('newName').value,
+        scenario: document.getElementById('newScenario').value,
+        frequencyBand: document.getElementById('newFreq').value,
+        txPower: parseInt(document.getElementById('newPower').value),
+        bandwidth: parseInt(document.getElementById('newBandwidth').value),
+        mimoMode: document.getElementById('newMimo').value,
+        createdBy: 'admin'
+    };
+    fetch('/api/templates', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body) })
+        .then(r => r.json()).then(() => { hideCreateModal(); loadTemplates(); });
+}
+
+function deleteTemplate(id) {
+    if (!confirm('确认删除此模板？')) return;
+    fetch('/api/templates/' + id, { method: 'DELETE' }).then(() => loadTemplates());
+}
+
+function applyConfig() {
+    const data = {
+        freq: document.getElementById('editFreq').value,
+        power: document.getElementById('editPower').value,
+        bandwidth: document.getElementById('editBandwidth').value,
+        mimo: document.getElementById('editMimo').value,
+        tdd: document.getElementById('editTdd').value
+    };
+    fetch('/api/stations/1/command', {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ command: 'APPLY_CONFIG', params: data })
+    }).then(r => r.json()).then(d => alert(d.message));
+}
+
+window.addEventListener('DOMContentLoaded', loadTemplates);
+</script>
+</body>
+</html>

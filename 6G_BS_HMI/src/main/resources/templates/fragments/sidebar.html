@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!-- 侧边栏组件 -->
+<nav class="sidebar" th:fragment="sidebar">
+    <div class="sidebar-header">
+        <div class="logo">
+            <span class="logo-icon">📡</span>
+            <span class="logo-text">6G BS Control</span>
+        </div>
+    </div>
+    <ul class="nav-list">
+        <li>
+            <a href="/dashboard" th:classappend="${activePage == 'dashboard'} ? 'active' : ''">
+                <span class="nav-icon">📊</span>
+                <span>系统概览</span>
+            </a>
+        </li>
+        <li>
+            <a href="/monitor" th:classappend="${activePage == 'monitor'} ? 'active' : ''">
+                <span class="nav-icon">📡</span>
+                <span>实时监控</span>
+            </a>
+        </li>
+        <li>
+            <a href="/config" th:classappend="${activePage == 'config'} ? 'active' : ''">
+                <span class="nav-icon">⚙️</span>
+                <span>配置管理</span>
+            </a>
+        </li>
+        <li>
+            <a href="/alarms" th:classappend="${activePage == 'alarms'} ? 'active' : ''">
+                <span class="nav-icon">🔔</span>
+                <span>告警管理</span>
+            </a>
+        </li>
+        <li>
+            <a href="/logs" th:classappend="${activePage == 'logs'} ? 'active' : ''">
+                <span class="nav-icon">📋</span>
+                <span>操作日志</span>
+            </a>
+        </li>
+    </ul>
+    <div class="sidebar-footer">
+        <div class="system-status">
+            <span class="status-indicator online"></span>
+            系统运行中
+        </div>
+        <div class="version">v1.0.0</div>
+    </div>
+</nav>
+</body>
+</html>

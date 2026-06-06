@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>操作日志 - 6G基站控制系统</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div class="app-container">
+    <div th:replace="~{fragments/sidebar :: sidebar}"></div>
+    <main class="main-content">
+        <header class="topbar">
+            <div class="topbar-left"><h2>操作日志</h2></div>
+            <div class="topbar-right">
+                <span class="user-info" sec:authentication="name">admin</span>
+                <a href="/logout" class="btn-logout">退出</a>
+            </div>
+        </header>
+        <div class="content-body">
+            <div class="table-card">
+                <div class="table-header">
+                    <h3>操作记录</h3>
+                    <span class="text-muted">所有控制操作均可追溯</span>
+                </div>
+                <div class="table-body">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>时间</th>
+                                <th>操作人</th>
+                                <th>操作类型</th>
+                                <th>操作目标</th>
+                                <th>详情</th>
+                                <th>结果</th>
+                            </tr>
+                        </thead>
+                        <tbody id="logTableBody">
+                            <tr><td colspan="6" class="text-muted">加载中...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </main>
+</div>
+<script src="/js/common.js"></script>
+<script>
+function loadLogs() {
+    fetch('/api/logs').then(r => r.json()).then(data => {
+        const tbody = document.getElementById('logTableBody');
+        tbody.innerHTML = data.map(l => `
+            <tr>
+                <td class="text-muted">${new Date(l.operationTime).toLocaleString()}</td>
+                <td>${l.operator}</td>
+                <td>${l.action}</td>
+                <td>${l.target}</td>
+                <td>${l.detail}</td>
+                <td><span class="status-badge ${l.result === 'SUCCESS' ? 'status-online' : 'status-alarm'}">${l.result}</span></td>
+            </tr>
+        `).join('');
+    });
+}
+window.addEventListener('DOMContentLoaded', loadLogs);
+</script>
+</body>
+</html>

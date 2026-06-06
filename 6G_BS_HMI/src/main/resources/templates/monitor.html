@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>实时监控 - 6G基站控制系统</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div class="app-container">
+    <div th:replace="~{fragments/sidebar :: sidebar}"></div>
+    <main class="main-content">
+        <header class="topbar">
+            <div class="topbar-left">
+                <h2>实时监控</h2>
+            </div>
+            <div class="topbar-right">
+                <span class="user-info" sec:authentication="name">admin</span>
+                <a href="/logout" class="btn-logout">退出</a>
+            </div>
+        </header>
+        <div class="content-body">
+            <!-- 参数卡片 -->
+            <div class="monitor-grid">
+                <div class="monitor-card">
+                    <div class="monitor-title">射频参数</div>
+                    <div class="monitor-content" id="rfParams">
+                        <div class="param-row"><span>频段</span><span class="param-val" id="mFreq">7.125 GHz</span></div>
+                        <div class="param-row"><span>发射功率</span><span class="param-val" id="mPower">43 dBm</span></div>
+                        <div class="param-row"><span>带宽</span><span class="param-val" id="mBandwidth">400 MHz</span></div>
+                        <div class="param-row"><span>MIMO</span><span class="param-val" id="mMimo">64x64</span></div>
+                        <div class="param-row"><span>信号强度</span><span class="param-val" id="mSignal">-52 dBm</span></div>
+                    </div>
+                </div>
+                <div class="monitor-card">
+                    <div class="monitor-title">天线状态</div>
+                    <div class="monitor-content">
+                        <div class="param-row"><span>方位角</span><span class="param-val">120°</span></div>
+                        <div class="param-row"><span>俯仰角</span><span class="param-val">5°</span></div>
+                        <div class="param-row"><span>极化方式</span><span class="param-val">双极化</span></div>
+                        <div class="param-row"><span>波束数量</span><span class="param-val">16</span></div>
+                    </div>
+                </div>
+                <div class="monitor-card">
+                    <div class="monitor-title">电源系统</div>
+                    <div class="monitor-content">
+                        <div class="param-row"><span>电源来源</span><span class="param-val" id="mPowerSource">发电机</span></div>
+                        <div class="param-row"><span>电量</span><span class="param-val" id="mBattery">85%</span></div>
+                        <div class="param-row"><span>电压</span><span class="param-val">48V</span></div>
+                        <div class="param-row"><span>功耗</span><span class="param-val">350W</span></div>
+                    </div>
+                </div>
+                <div class="monitor-card">
+                    <div class="monitor-title">车辆状态</div>
+                    <div class="monitor-content">
+                        <div class="param-row"><span>车速</span><span class="param-val" id="mSpeed">0 km/h</span></div>
+                        <div class="param-row"><span>位置</span><span class="param-val" id="mPos">39.90, 116.41</span></div>
+                        <div class="param-row"><span>天线状态</span><span class="param-val status-online">已展开</span></div>
+                        <div class="param-row"><span>调平状态</span><span class="param-val status-online">已调平</span></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 实时曲线 -->
+            <div class="charts-grid">
+                <div class="chart-card" style="grid-column: 1 / -1;">
+                    <div class="chart-header">
+                        <h3>实时信号强度 (dBm)</h3>
+                        <span class="chart-time">实时</span>
+                    </div>
+                    <div class="chart-body">
+                        <div id="signalChart" class="chart-container" style="height: 280px;"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 控制面板 -->
+            <div class="table-card">
+                <div class="table-header">
+                    <h3>基站控制</h3>
+                </div>
+                <div class="table-body">
+                    <div class="control-panel">
+                        <button class="btn-control btn-start" onclick="sendCommand('START')">🟢 开机</button>
+                        <button class="btn-control btn-stop" onclick="sendCommand('STOP')">🔴 关机</button>
+                        <button class="btn-control btn-restart" onclick="sendCommand('RESTART')">🔄 重启</button>
+                        <button class="btn-control btn-reset" onclick="sendCommand('RESET')">🔧 复位</button>
+                    </div>
+                    <div id="commandResult" class="command-result"></div>
+                </div>
+            </div>
+        </div>
+    </main>
+</div>
+<script src="/lib/echarts.min.js"></script>
+<script src="/js/common.js"></script>
+<script>
+let signalChart;
+let signalData = { time: [], value: [] };
+
+function initMonitorCharts() {
+    signalChart = echarts.init(document.getElementById('signalChart'));
+    signalChart.setOption({
+        tooltip: { trigger: 'axis' },
+        grid: { left: '5%', right: '5%', bottom: '10%', top: '10%' },
+        xAxis: { type: 'category', data: [], axisLabel: { color: '#667' }, boundaryGap: false },
+        yAxis: { type: 'value', min: -100, max: -30, axisLabel: { color: '#667', formatter: '{value} dBm' }, splitLine: { lineStyle: { color: 'rgba(255,255,255,0.05)' } } },
+        series: [{
+            name: '信号强度', type: 'line', smooth: true, data: [],
+            lineStyle: { width: 2, color: '#00c8ff' },
+            areaStyle: { color: 'rgba(0,200,255,0.15)' },
+            markLine: { data: [{ yAxis: -60, label: { formatter: '阈值 -60dBm', color: '#ff6b6b' }, lineStyle: { color: '#ff6b6b', type: 'dashed' } }] }
+        }]
+    });
+}
+
+function updateMonitor(data) {
+    const stations = data.stations || [];
+    if (stations.length === 0) return;
+    const bs = stations[0];
+
+    document.getElementById('mFreq').textContent = (bs.frequencyBand || '7.125') + ' GHz';
+    document.getElementById('mPower').textContent = (bs.txPower || 43) + ' dBm';
+    document.getElementById('mBandwidth').textContent = (bs.bandwidth || 400) + ' MHz';
+    document.getElementById('mMimo').textContent = bs.mimoMode || '64x64';
+    document.getElementById('mSignal').textContent = (bs.signalStrength || -52) + ' dBm';
+    document.getElementById('mPowerSource').textContent = ({BATTERY:'电池',GENERATOR:'发电机',MAINS:'市电'})[bs.powerSource] || '未知';
+    document.getElementById('mBattery').textContent = (bs.batteryLevel || 0) + '%';
+    document.getElementById('mSpeed').textContent = (bs.vehicleSpeed || 0) + ' km/h';
+    document.getElementById('mPos').textContent = (bs.latitude || 0).toFixed(4) + ', ' + (bs.longitude || 0).toFixed(4);
+
+    // 信号曲线
+    const now = new Date().toLocaleTimeString();
+    signalData.time.push(now);
+    signalData.value.push(bs.signalStrength || -52);
+    if (signalData.time.length > 30) { signalData.time.shift(); signalData.value.shift(); }
+    signalChart.setOption({ xAxis: { data: signalData.time }, series: [{ data: signalData.value }] });
+}
+
+function sendCommand(cmd) {
+    fetch('/api/stations/1/command', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ command: cmd })
+    }).then(r => r.json()).then(data => {
+        document.getElementById('commandResult').textContent = data.message;
+        document.getElementById('commandResult').className = 'command-result success';
+        setTimeout(() => document.getElementById('commandResult').className = 'command-result', 3000);
+    });
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+    initMonitorCharts();
+    connectWebSocket(updateMonitor);
+});
+</script>
+</body>
+</html>
